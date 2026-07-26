@@ -339,8 +339,7 @@ git add README.md .env.example docs/superpowers/plans/2026-07-26-subdeck-ai-entr
 git commit -m "Document and verify AI-assisted bilingual release"
 ```
 
-- [ ] **Step 6: Push**
+- [x] **Step 6: Push**
 
 Run: `git push origin main`  
 Expected: remote `main` matches local `HEAD`.
-
