@@ -1,18 +1,31 @@
-import { addMonths, endOfMonth, format, isWithinInterval, startOfMonth } from "date-fns";
+import { addMonths, endOfMonth, isWithinInterval, startOfMonth } from "date-fns";
 import Link from "next/link";
 import { CalendarDays } from "lucide-react";
 import { CalendarMonthGrid } from "@/components/calendar-month-grid";
 import { PageHeader } from "@/components/page-header";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  formatBillingCycle,
-  formatCurrencyAmount,
-  getMonthlyCost,
-  parseDateOnly
-} from "@/lib/billing";
+import { formatCurrencyAmount, getMonthlyCost, parseDateOnly } from "@/lib/billing";
 import { getSubscriptions } from "@/lib/data";
+import { getServerT, type ServerTranslator } from "@/lib/i18n.server";
+import { translateEnum, type Locale } from "@/lib/i18n";
 import type { Subscription } from "@/types/database";
+
+/** Date-only values are stored at UTC midnight, so format them in UTC. */
+function formatDayLabel(locale: Locale, date: Date) {
+  return new Intl.DateTimeFormat(locale, {
+    month: "long",
+    day: "numeric",
+    timeZone: "UTC"
+  }).format(date);
+}
+
+function formatMonthLabel(locale: Locale, date: Date) {
+  return new Intl.DateTimeFormat(locale, {
+    year: "numeric",
+    month: "long"
+  }).format(date);
+}
 
 function subscriptionsForMonth(subscriptions: Subscription[], month: Date) {
   const interval = {
@@ -38,10 +51,14 @@ function groupByDate(subscriptions: Subscription[]) {
 
 function TimelineSection({
   title,
-  subscriptions
+  subscriptions,
+  locale,
+  t
 }: {
   title: string;
   subscriptions: Subscription[];
+  locale: Locale;
+  t: ServerTranslator;
 }) {
   const grouped = groupByDate(subscriptions);
   const dates = Object.keys(grouped).sort();
@@ -54,7 +71,7 @@ function TimelineSection({
       <CardContent>
         {dates.length === 0 ? (
           <div className="rounded-md border border-dashed p-8 text-center text-sm text-muted-foreground">
-            No billing dates in this period.
+            {t("calendar.emptyPeriod")}
           </div>
         ) : (
           <div className="space-y-6">
@@ -63,7 +80,7 @@ function TimelineSection({
                 <div className="flex items-center gap-2">
                   <CalendarDays className="size-4 text-primary" />
                   <h2 className="text-sm font-semibold">
-                    {format(parseDateOnly(date), "MMMM d")}
+                    {formatDayLabel(locale, parseDateOnly(date))}
                   </h2>
                 </div>
                 <div className="space-y-2">
@@ -76,20 +93,27 @@ function TimelineSection({
                       <div>
                         <p className="font-medium">{subscription.name}</p>
                         <p className="text-sm text-muted-foreground">
-                          {formatBillingCycle(subscription.billing_cycle)} ·{" "}
-                          {subscription.payment_method ?? "No payment method"}
+                          {translateEnum(t, "cycle", subscription.billing_cycle)} ·{" "}
+                          {subscription.payment_method
+                            ? translateEnum(t, "paymentMethod", subscription.payment_method)
+                            : t("subscriptions.noPaymentMethod")}
                         </p>
                       </div>
                       <div className="flex items-center gap-2">
-                        <Badge variant="secondary">{subscription.category}</Badge>
+                        <Badge variant="secondary">
+                          {translateEnum(t, "category", subscription.category)}
+                        </Badge>
                         <span className="text-sm font-medium">
                           {subscription.billing_model === "free" ||
                           subscription.billing_cycle === "free"
-                            ? "Free"
-                            : `${formatCurrencyAmount(
-                                getMonthlyCost(subscription),
-                                subscription.currency
-                              )}/mo`}
+                            ? t("calendar.free")
+                            : t("calendar.perMonth", {
+                                amount: formatCurrencyAmount(
+                                  getMonthlyCost(subscription),
+                                  subscription.currency,
+                                  locale
+                                )
+                              })}
                         </span>
                       </div>
                     </Link>
@@ -104,11 +128,13 @@ function TimelineSection({
   );
 }
 
-export const metadata = {
-  title: "Billing Calendar"
-};
+export async function generateMetadata() {
+  const { t } = await getServerT();
+  return { title: t("calendar.title") };
+}
 
 export default async function CalendarPage() {
+  const { t, locale } = await getServerT();
   const subscriptions = await getSubscriptions();
   const today = new Date();
   const thisMonth = subscriptionsForMonth(subscriptions, today);
@@ -117,16 +143,23 @@ export default async function CalendarPage() {
 
   return (
     <div>
-      <PageHeader
-        title="Billing Calendar"
-        description="Month grid and timeline view for this month and next month."
-      />
+      <PageHeader title={t("calendar.title")} description={t("calendar.subtitle")} />
       <div className="mb-6">
         <CalendarMonthGrid month={today} subscriptions={subscriptions} />
       </div>
       <div className="grid gap-6 xl:grid-cols-2">
-        <TimelineSection title={format(today, "MMMM yyyy")} subscriptions={thisMonth} />
-        <TimelineSection title={format(nextMonthDate, "MMMM yyyy")} subscriptions={nextMonth} />
+        <TimelineSection
+          title={formatMonthLabel(locale, today)}
+          subscriptions={thisMonth}
+          locale={locale}
+          t={t}
+        />
+        <TimelineSection
+          title={formatMonthLabel(locale, nextMonthDate)}
+          subscriptions={nextMonth}
+          locale={locale}
+          t={t}
+        />
       </div>
     </div>
   );

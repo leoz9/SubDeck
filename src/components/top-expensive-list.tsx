@@ -1,18 +1,22 @@
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { SubscriptionLogo } from "@/components/subscription-logo";
 import { formatCurrencyAmount } from "@/lib/billing";
+import { getServerT } from "@/lib/i18n.server";
+import { translateEnum } from "@/lib/i18n";
 import type { TopExpensiveSubscription } from "@/lib/dashboard";
 
-export function TopExpensiveList({ items }: { items: TopExpensiveSubscription[] }) {
+export async function TopExpensiveList({ items }: { items: TopExpensiveSubscription[] }) {
+  const { t, locale } = await getServerT();
+
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Most Expensive</CardTitle>
+        <CardTitle>{t("dashboard.expensive")}</CardTitle>
       </CardHeader>
       <CardContent>
         {items.length === 0 ? (
           <div className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
-            No active subscriptions yet.
+            {t("list.noActive")}
           </div>
         ) : (
           <div className="space-y-3">
@@ -34,11 +38,15 @@ export function TopExpensiveList({ items }: { items: TopExpensiveSubscription[] 
                   </div>
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium">{item.subscription.name}</p>
-                    <p className="text-xs text-muted-foreground">{item.subscription.category}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {translateEnum(t, "category", item.subscription.category)}
+                    </p>
                   </div>
                 </div>
                 <p className="shrink-0 text-sm font-medium">
-                  {formatCurrencyAmount(item.monthlyCost, item.currency)}/mo
+                  {t("common.perMonthShort", {
+                    amount: formatCurrencyAmount(item.monthlyCost, item.currency, locale)
+                  })}
                 </p>
               </div>
             ))}

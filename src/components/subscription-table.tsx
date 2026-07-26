@@ -2,12 +2,12 @@
 
 import { useMemo, useState } from "react";
 import Link from "next/link";
-import { format } from "date-fns";
 import { ArrowUpDown, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { deleteSubscription } from "@/actions/subscriptions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useI18n } from "@/components/locale-provider";
 import { SubscriptionLogo } from "@/components/subscription-logo";
 import {
   Select,
@@ -37,51 +37,58 @@ import {
 } from "@/components/ui/table";
 import { categories, subscriptionStatuses } from "@/lib/constants";
 import {
-  formatBillingCycle,
   formatCurrencyAmount,
   getCostsByCurrency,
   getDaysUntilBilling,
   getMonthlyCost,
   parseDateOnly
 } from "@/lib/billing";
+import { translateEnum, type Locale, type Translator, type TranslationKey } from "@/lib/i18n";
 import type { Subscription } from "@/types/database";
 
-const sortOptions = [
-  { value: "next_billing", label: "Next billing" },
-  { value: "name", label: "Name" },
-  { value: "cost", label: "Monthly cost" }
-] as const;
+const sortOptions: { value: "next_billing" | "name" | "cost"; labelKey: TranslationKey }[] = [
+  { value: "next_billing", labelKey: "subscriptions.nextBilling" },
+  { value: "name", labelKey: "subscriptions.name" },
+  { value: "cost", labelKey: "subscriptions.monthlyCost" }
+];
 
 type SortOption = (typeof sortOptions)[number]["value"];
 
-function formatSubscriptionAmount(subscription: Subscription) {
+function formatSubscriptionAmount(t: Translator, locale: Locale, subscription: Subscription) {
   if (subscription.billing_model === "free" || subscription.billing_cycle === "free") {
-    return "Free";
+    return t("common.free");
   }
 
   const monthlyCost = getMonthlyCost(subscription);
-  return `${formatCurrencyAmount(monthlyCost, subscription.currency)}/mo`;
+  return t("common.perMonthShort", {
+    amount: formatCurrencyAmount(monthlyCost, subscription.currency, locale)
+  });
 }
 
 function getStatusVariant(status: Subscription["status"]) {
   return status === "active" ? "success" : status === "paused" ? "warning" : "destructive";
 }
 
-function formatDateOnly(value: string) {
-  return format(parseDateOnly(value), "MMM d, yyyy");
+function formatDateOnly(locale: Locale, value: string) {
+  return new Intl.DateTimeFormat(locale, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC"
+  }).format(parseDateOnly(value));
 }
 
-function describeDaysUntil(days: number) {
+function describeDaysUntil(t: Translator, days: number) {
   if (days < 0) {
-    return days === -1 ? "1 day overdue" : `${-days} days overdue`;
+    return t("common.overdue", { count: -days });
   }
   if (days === 0) {
-    return "Today";
+    return t("common.today");
   }
   if (days === 1) {
-    return "Tomorrow";
+    return t("common.tomorrow");
   }
-  return `in ${days} days`;
+  return t("common.days", { count: days });
 }
 
 function NextBillingCell({
@@ -91,6 +98,7 @@ function NextBillingCell({
   subscription: Subscription;
   dateClassName?: string;
 }) {
+  const { t, locale } = useI18n();
   const isBillable =
     subscription.status === "active" &&
     subscription.billing_model !== "free" &&
@@ -100,7 +108,7 @@ function NextBillingCell({
   return (
     <div className="space-y-1">
       <p className={`whitespace-nowrap ${dateClassName}`}>
-        {formatDateOnly(subscription.next_billing_date)}
+        {formatDateOnly(locale, subscription.next_billing_date)}
       </p>
       {isBillable ? (
         <p
@@ -112,14 +120,14 @@ function NextBillingCell({
                 : "text-xs text-muted-foreground"
           }
         >
-          {describeDaysUntil(days)}
+          {describeDaysUntil(t, days)}
         </p>
       ) : null}
     </div>
   );
 }
 
-function formatMonthlyTotals(subscriptions: Subscription[]) {
+function formatMonthlyTotals(subscriptions: Subscription[], locale: Locale) {
   const totals = new Map<string, number>();
 
   for (const subscription of subscriptions) {
@@ -139,17 +147,19 @@ function formatMonthlyTotals(subscriptions: Subscription[]) {
 
   return Array.from(totals.entries())
     .sort(([a], [b]) => a.localeCompare(b))
-    .map(([currency, amount]) => formatCurrencyAmount(amount, currency))
+    .map(([currency, amount]) => formatCurrencyAmount(amount, currency, locale))
     .join(" + ");
 }
 
 function SubscriptionActions({ subscription }: { subscription: Subscription }) {
+  const { t } = useI18n();
+
   return (
     <div className="flex justify-end gap-2">
-      <Button asChild variant="ghost" size="icon" title="Edit">
+      <Button asChild variant="ghost" size="icon" title={t("common.edit")}>
         <Link
           href={`/subscriptions/${subscription.id}/edit`}
-          aria-label={`Edit ${subscription.name}`}
+          aria-label={t("a11y.editSubscription", { name: subscription.name })}
         >
           <Pencil className="size-4" />
         </Link>
@@ -159,24 +169,24 @@ function SubscriptionActions({ subscription }: { subscription: Subscription }) {
           <Button
             variant="ghost"
             size="icon"
-            title="Delete"
-            aria-label={`Delete ${subscription.name}`}
+            title={t("common.delete")}
+            aria-label={t("a11y.deleteSubscription", { name: subscription.name })}
           >
             <Trash2 className="size-4 text-destructive" />
           </Button>
         </AlertDialogTrigger>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete {subscription.name}?</AlertDialogTitle>
-            <AlertDialogDescription>
-              This removes the subscription and its reminder history.
-            </AlertDialogDescription>
+            <AlertDialogTitle>
+              {t("table.deleteTitle", { name: subscription.name })}
+            </AlertDialogTitle>
+            <AlertDialogDescription>{t("table.deleteDescription")}</AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
-            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogCancel>{t("common.cancel")}</AlertDialogCancel>
             <form action={deleteSubscription.bind(null, subscription.id)}>
               <AlertDialogAction type="submit" className="bg-destructive text-destructive-foreground hover:bg-destructive/90">
-                Delete
+                {t("common.delete")}
               </AlertDialogAction>
             </form>
           </AlertDialogFooter>
@@ -187,6 +197,7 @@ function SubscriptionActions({ subscription }: { subscription: Subscription }) {
 }
 
 export function SubscriptionTable({ subscriptions }: { subscriptions: Subscription[] }) {
+  const { t, locale } = useI18n();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState("all");
   const [status, setStatus] = useState("all");
@@ -226,7 +237,10 @@ export function SubscriptionTable({ subscriptions }: { subscriptions: Subscripti
     }
   }, [category, query, sort, status, subscriptions]);
 
-  const monthlyTotals = useMemo(() => formatMonthlyTotals(filtered), [filtered]);
+  const monthlyTotals = useMemo(
+    () => formatMonthlyTotals(filtered, locale),
+    [filtered, locale]
+  );
 
   const clearFilters = () => {
     setQuery("");
@@ -237,14 +251,14 @@ export function SubscriptionTable({ subscriptions }: { subscriptions: Subscripti
   if (subscriptions.length === 0) {
     return (
       <div className="content-surface rounded-[1.75rem] p-12 text-center">
-        <p className="text-lg font-semibold">No subscriptions yet</p>
+        <p className="text-lg font-semibold">{t("table.emptyTitle")}</p>
         <p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground">
-          Add your first subscription to start tracking spend, renewals, and reminders.
+          {t("table.emptyDescription")}
         </p>
         <Button asChild className="mt-6">
           <Link href="/subscriptions/new">
             <Plus className="size-4" />
-            Add Subscription
+            {t("subscriptions.add")}
           </Link>
         </Button>
       </div>
@@ -260,38 +274,38 @@ export function SubscriptionTable({ subscriptions }: { subscriptions: Subscripti
             value={query}
             onChange={(event) => setQuery(event.target.value)}
             className="pl-9"
-            placeholder="Search subscriptions"
-            aria-label="Search subscriptions"
+            placeholder={t("subscriptions.search")}
+            aria-label={t("subscriptions.search")}
           />
         </div>
         <Select value={category} onValueChange={setCategory}>
-          <SelectTrigger aria-label="Filter by category">
+          <SelectTrigger aria-label={t("a11y.filterCategory")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All categories</SelectItem>
+            <SelectItem value="all">{t("subscriptions.allCategories")}</SelectItem>
             {categories.map((item) => (
               <SelectItem key={item} value={item}>
-                {item}
+                {translateEnum(t, "category", item)}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
         <Select value={status} onValueChange={setStatus}>
-          <SelectTrigger aria-label="Filter by status">
+          <SelectTrigger aria-label={t("a11y.filterStatus")}>
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
-            <SelectItem value="all">All statuses</SelectItem>
+            <SelectItem value="all">{t("subscriptions.allStatuses")}</SelectItem>
             {subscriptionStatuses.map((item) => (
               <SelectItem key={item} value={item}>
-                {item[0].toUpperCase() + item.slice(1)}
+                {translateEnum(t, "status", item)}
               </SelectItem>
             ))}
           </SelectContent>
         </Select>
         <Select value={sort} onValueChange={(value) => setSort(value as SortOption)}>
-          <SelectTrigger aria-label="Sort by">
+          <SelectTrigger aria-label={t("a11y.sortBy")}>
             <div className="flex items-center gap-2">
               <ArrowUpDown className="size-3.5 text-muted-foreground" />
               <SelectValue />
@@ -300,7 +314,7 @@ export function SubscriptionTable({ subscriptions }: { subscriptions: Subscripti
           <SelectContent>
             {sortOptions.map((option) => (
               <SelectItem key={option.value} value={option.value}>
-                {option.label}
+                {t(option.labelKey)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -310,13 +324,18 @@ export function SubscriptionTable({ subscriptions }: { subscriptions: Subscripti
       <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-sm text-muted-foreground">
         <p>
           {filtered.length === subscriptions.length
-            ? `${subscriptions.length} subscription${subscriptions.length === 1 ? "" : "s"}`
-            : `${filtered.length} of ${subscriptions.length} subscriptions`}
-          {monthlyTotals ? ` · ≈ ${monthlyTotals}/mo active` : ""}
+            ? subscriptions.length === 1
+              ? t("table.countSingular")
+              : t("table.count", { count: subscriptions.length })
+            : t("table.countFiltered", {
+                shown: filtered.length,
+                total: subscriptions.length
+              })}
+          {monthlyTotals ? ` · ${t("table.activeTotal", { total: monthlyTotals })}` : ""}
         </p>
         {hasActiveFilters ? (
           <Button variant="ghost" size="sm" onClick={clearFilters}>
-            Clear filters
+            {t("table.clearFilters")}
           </Button>
         ) : null}
       </div>
@@ -324,9 +343,9 @@ export function SubscriptionTable({ subscriptions }: { subscriptions: Subscripti
       <div className="grid gap-3 lg:hidden">
         {filtered.length === 0 ? (
           <div className="glass-row rounded-[1.5rem] p-8 text-center text-sm text-muted-foreground">
-            <p>No subscriptions match the current filters.</p>
+            <p>{t("table.noMatch")}</p>
             <Button variant="outline" size="sm" className="mt-4" onClick={clearFilters}>
-              Clear filters
+              {t("table.clearFilters")}
             </Button>
           </div>
         ) : (
@@ -342,12 +361,13 @@ export function SubscriptionTable({ subscriptions }: { subscriptions: Subscripti
                   <div className="min-w-0">
                     <p className="truncate font-semibold">{subscription.name}</p>
                     <p className="mt-1 truncate text-xs text-muted-foreground">
-                      {subscription.description ?? formatBillingCycle(subscription.billing_cycle)}
+                      {subscription.description ??
+                        translateEnum(t, "cycle", subscription.billing_cycle)}
                     </p>
                   </div>
                 </div>
                 <div className="shrink-0 text-right">
-                  <p className="font-semibold">{formatSubscriptionAmount(subscription)}</p>
+                  <p className="font-semibold">{formatSubscriptionAmount(t, locale, subscription)}</p>
                   <div className="mt-1 text-xs">
                     <NextBillingCell
                       subscription={subscription}
@@ -357,13 +377,19 @@ export function SubscriptionTable({ subscriptions }: { subscriptions: Subscripti
                 </div>
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                <Badge variant="secondary">{subscription.category}</Badge>
-                <Badge variant="outline">{subscription.billing_model}</Badge>
+                <Badge variant="secondary">
+                  {translateEnum(t, "category", subscription.category)}
+                </Badge>
+                <Badge variant="outline">
+                  {translateEnum(t, "billingModel", subscription.billing_model)}
+                </Badge>
                 {subscription.subscription_channel ? (
-                  <Badge variant="outline">{subscription.subscription_channel}</Badge>
+                  <Badge variant="outline">
+                    {translateEnum(t, "channel", subscription.subscription_channel)}
+                  </Badge>
                 ) : null}
                 <Badge variant={getStatusVariant(subscription.status)}>
-                  {subscription.status}
+                  {translateEnum(t, "status", subscription.status)}
                 </Badge>
               </div>
               {subscription.tags.length > 0 ? (
@@ -377,7 +403,8 @@ export function SubscriptionTable({ subscriptions }: { subscriptions: Subscripti
               ) : null}
               <div className="mt-3 flex items-center justify-between gap-3 border-t border-white/50 pt-2 dark:border-white/10">
                 <span className="text-xs text-muted-foreground">
-                  Expires {subscription.expires_at ? formatDateOnly(subscription.expires_at) : "—"}
+                  {t("table.expires")}{" "}
+                  {subscription.expires_at ? formatDateOnly(locale, subscription.expires_at) : "—"}
                 </span>
                 <SubscriptionActions subscription={subscription} />
               </div>
@@ -390,25 +417,25 @@ export function SubscriptionTable({ subscriptions }: { subscriptions: Subscripti
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>Name</TableHead>
-              <TableHead>Category</TableHead>
-              <TableHead>Amount</TableHead>
-              <TableHead>Model</TableHead>
-              <TableHead>Next Billing</TableHead>
-              <TableHead>Channel</TableHead>
-              <TableHead>Tags</TableHead>
-              <TableHead>Expires</TableHead>
-              <TableHead>Status</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
+              <TableHead>{t("subscriptions.name")}</TableHead>
+              <TableHead>{t("subscriptions.category")}</TableHead>
+              <TableHead>{t("subscriptions.amount")}</TableHead>
+              <TableHead>{t("table.model")}</TableHead>
+              <TableHead>{t("subscriptions.nextBilling")}</TableHead>
+              <TableHead>{t("table.channel")}</TableHead>
+              <TableHead>{t("subscriptions.tags")}</TableHead>
+              <TableHead>{t("table.expires")}</TableHead>
+              <TableHead>{t("subscriptions.status")}</TableHead>
+              <TableHead className="text-right">{t("table.actions")}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {filtered.length === 0 ? (
               <TableRow>
                 <TableCell colSpan={10} className="h-32 text-center text-muted-foreground">
-                  <p>No subscriptions match the current filters.</p>
+                  <p>{t("table.noMatch")}</p>
                   <Button variant="outline" size="sm" className="mt-4" onClick={clearFilters}>
-                    Clear filters
+                    {t("table.clearFilters")}
                   </Button>
                 </TableCell>
               </TableRow>
@@ -433,23 +460,31 @@ export function SubscriptionTable({ subscriptions }: { subscriptions: Subscripti
                     </div>
                   </TableCell>
                   <TableCell>
-                    <Badge variant="secondary">{subscription.category}</Badge>
+                    <Badge variant="secondary">
+                      {translateEnum(t, "category", subscription.category)}
+                    </Badge>
                   </TableCell>
                   <TableCell>
-                    {formatSubscriptionAmount(subscription)}
+                    {formatSubscriptionAmount(t, locale, subscription)}
                   </TableCell>
                   <TableCell>
                     <div className="space-y-1">
-                      <Badge variant="outline">{subscription.billing_model}</Badge>
+                      <Badge variant="outline">
+                        {translateEnum(t, "billingModel", subscription.billing_model)}
+                      </Badge>
                       <p className="text-xs text-muted-foreground">
-                        {formatBillingCycle(subscription.billing_cycle)}
+                        {translateEnum(t, "cycle", subscription.billing_cycle)}
                       </p>
                     </div>
                   </TableCell>
                   <TableCell>
                     <NextBillingCell subscription={subscription} />
                   </TableCell>
-                  <TableCell>{subscription.subscription_channel ?? "—"}</TableCell>
+                  <TableCell>
+                    {subscription.subscription_channel
+                      ? translateEnum(t, "channel", subscription.subscription_channel)
+                      : "—"}
+                  </TableCell>
                   <TableCell>
                     <div className="flex max-w-48 flex-wrap gap-1">
                       {subscription.tags.length === 0 ? (
@@ -464,11 +499,11 @@ export function SubscriptionTable({ subscriptions }: { subscriptions: Subscripti
                     </div>
                   </TableCell>
                   <TableCell className="whitespace-nowrap">
-                    {subscription.expires_at ? formatDateOnly(subscription.expires_at) : "—"}
+                    {subscription.expires_at ? formatDateOnly(locale, subscription.expires_at) : "—"}
                   </TableCell>
                   <TableCell>
                     <Badge variant={getStatusVariant(subscription.status)}>
-                      {subscription.status}
+                      {translateEnum(t, "status", subscription.status)}
                     </Badge>
                   </TableCell>
                   <TableCell className="text-right">

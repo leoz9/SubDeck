@@ -5,6 +5,7 @@ export type BillingModel = "free" | "standard" | "bundle";
 export type SubscriptionStatus = "active" | "paused" | "cancelled";
 
 export type ReminderLogStatus = "sent" | "skipped" | "failed";
+export type Locale = "en" | "zh-CN";
 
 export type Json =
   | string
@@ -56,8 +57,30 @@ export type Profile = {
   reminder_email: string | null;
   email_reminder_enabled: boolean;
   reminder_time: string;
+  locale: Locale;
   created_at: string;
   updated_at: string;
+};
+
+export type AiProviderSettings = {
+  user_id: string;
+  base_url: string;
+  token_ciphertext: string;
+  token_iv: string;
+  token_auth_tag: string;
+  token_suffix: string;
+  parse_model: string;
+  transcription_model: string;
+  created_at: string;
+  updated_at: string;
+};
+
+export type AiSubscriptionDraftRow = {
+  id: string;
+  user_id: string;
+  draft: Json;
+  created_at: string;
+  expires_at: string;
 };
 
 export type ReminderLog = {
@@ -87,7 +110,8 @@ export type Database = {
       };
       profiles: {
         Row: Profile;
-        Insert: Omit<Profile, "created_at" | "updated_at"> & {
+        Insert: Omit<Profile, "created_at" | "updated_at" | "locale"> & {
+          locale?: Locale;
           created_at?: string;
           updated_at?: string;
         };
@@ -101,6 +125,24 @@ export type Database = {
           created_at?: string;
         };
         Update: Partial<Omit<ReminderLog, "id" | "created_at">>;
+        Relationships: [];
+      };
+      ai_provider_settings: {
+        Row: AiProviderSettings;
+        Insert: Omit<AiProviderSettings, "created_at" | "updated_at"> & {
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Omit<AiProviderSettings, "user_id" | "created_at">>;
+        Relationships: [];
+      };
+      ai_subscription_drafts: {
+        Row: AiSubscriptionDraftRow;
+        Insert: Omit<AiSubscriptionDraftRow, "id" | "created_at"> & {
+          id?: string;
+          created_at?: string;
+        };
+        Update: Partial<Omit<AiSubscriptionDraftRow, "id" | "user_id" | "created_at">>;
         Relationships: [];
       };
     };

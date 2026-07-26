@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { format } from "date-fns";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   dateToDateOnly,
@@ -7,16 +6,38 @@ import {
   getMonthlyCost,
   parseDateOnly
 } from "@/lib/billing";
+import { getServerT } from "@/lib/i18n.server";
+import type { Locale, Translator } from "@/lib/i18n";
 import type { Subscription } from "@/types/database";
 
-const WEEKDAY_LABELS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const MAX_VISIBLE_PER_DAY = 3;
+// 2024-01-01 is a Monday, so the reference week starts on Monday.
+const MONDAY_REFERENCE = Date.UTC(2024, 0, 1);
 
 type DayCell = {
   dateOnly: string;
   dayOfMonth: number;
   inMonth: boolean;
 };
+
+function getWeekdayLabels(locale: Locale): string[] {
+  const formatter = new Intl.DateTimeFormat(locale, {
+    weekday: "short",
+    timeZone: "UTC"
+  });
+
+  return Array.from({ length: 7 }, (_, index) =>
+    formatter.format(new Date(MONDAY_REFERENCE + index * 24 * 60 * 60 * 1000))
+  );
+}
+
+function formatMonthTitle(locale: Locale, month: Date): string {
+  return new Intl.DateTimeFormat(locale, {
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC"
+  }).format(month);
+}
 
 function buildMonthCells(month: Date): DayCell[] {
   const year = month.getUTCFullYear();
@@ -37,23 +58,28 @@ function buildMonthCells(month: Date): DayCell[] {
   });
 }
 
-function formatChipAmount(subscription: Subscription) {
+function formatChipAmount(t: Translator, locale: Locale, subscription: Subscription) {
   if (subscription.billing_model === "free" || subscription.billing_cycle === "free") {
-    return "Free";
+    return t("common.free");
   }
 
-  return formatCurrencyAmount(getMonthlyCost(subscription), subscription.currency);
+  return t("common.perMonthShort", {
+    amount: formatCurrencyAmount(getMonthlyCost(subscription), subscription.currency, locale)
+  });
 }
 
-export function CalendarMonthGrid({
+export async function CalendarMonthGrid({
   month,
   subscriptions
 }: {
   month: Date;
   subscriptions: Subscription[];
 }) {
-  const cells = buildMonthCells(parseDateOnly(month));
+  const { t, locale } = await getServerT();
+  const monthStart = parseDateOnly(month);
+  const cells = buildMonthCells(monthStart);
   const todayOnly = dateToDateOnly(parseDateOnly(new Date()));
+  const weekdayLabels = getWeekdayLabels(locale);
 
   const byDate = new Map<string, Subscription[]>();
   for (const subscription of subscriptions) {
@@ -68,12 +94,12 @@ export function CalendarMonthGrid({
   return (
     <Card>
       <CardHeader>
-        <CardTitle>{format(parseDateOnly(month), "MMMM yyyy")}</CardTitle>
+        <CardTitle>{formatMonthTitle(locale, monthStart)}</CardTitle>
       </CardHeader>
       <CardContent>
         <div className="grid grid-cols-7 gap-1 text-center text-xs font-medium text-muted-foreground">
-          {WEEKDAY_LABELS.map((label) => (
-            <div key={label} className="pb-2">
+          {weekdayLabels.map((label, index) => (
+            <div key={index} className="pb-2">
               {label}
             </div>
           ))}
@@ -106,7 +132,7 @@ export function CalendarMonthGrid({
                         <Link
                           key={subscription.id}
                           href={`/subscriptions/${subscription.id}/edit`}
-                          title={`${subscription.name} · ${formatChipAmount(subscription)}/mo`}
+                          title={`${subscription.name} · ${formatChipAmount(t, locale, subscription)}`}
                           className="block truncate rounded bg-primary/10 px-1.5 py-0.5 text-[10px] font-medium leading-tight text-primary transition-colors hover:bg-primary/20"
                         >
                           {subscription.name}
@@ -114,7 +140,7 @@ export function CalendarMonthGrid({
                       ))}
                       {renewals.length > MAX_VISIBLE_PER_DAY ? (
                         <p className="px-1 text-[10px] text-muted-foreground">
-                          +{renewals.length - MAX_VISIBLE_PER_DAY} more
+                          {t("list.more", { count: renewals.length - MAX_VISIBLE_PER_DAY })}
                         </p>
                       ) : null}
                     </div>

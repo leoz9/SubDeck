@@ -12,12 +12,15 @@ import { Button } from "@/components/ui/button";
 import { getDashboardMetrics } from "@/lib/dashboard";
 import { getProfile, getSubscriptions } from "@/lib/data";
 import { fetchLatestExchangeRates } from "@/lib/exchange-rates";
+import { getServerT } from "@/lib/i18n.server";
 
-export const metadata = {
-  title: "Dashboard"
-};
+export async function generateMetadata() {
+  const { t } = await getServerT();
+  return { title: t("dashboard.title") };
+}
 
 export default async function DashboardPage() {
+  const { t } = await getServerT();
   const [profile, subscriptions] = await Promise.all([
     getProfile(),
     getSubscriptions()
@@ -33,18 +36,18 @@ export default async function DashboardPage() {
     baseCurrency: profile.default_currency,
     exchangeRates
   });
-  const name = profile.display_name ?? "there";
+  const name = profile.display_name ?? t("dashboard.greetingFallback");
 
   return (
     <div>
       <PageHeader
         title={<Greeting name={name} />}
-        description={`${metrics.activeCount} active subscriptions in your deck.`}
+        description={t("dashboard.activeSummary", { count: metrics.activeCount })}
         action={
           <Button asChild>
             <Link href="/subscriptions/new">
               <Plus className="size-4" />
-              Add Subscription
+              {t("subscriptions.add")}
             </Link>
           </Button>
         }
@@ -53,36 +56,40 @@ export default async function DashboardPage() {
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         <DashboardStatCard
           className="md:col-span-2 xl:col-span-2"
-          title="Monthly Spend"
+          title={t("dashboard.monthly")}
           value={metrics.convertedMonthlySpend.amount > 0 ? (
             <CurrencyAmounts amounts={[metrics.convertedMonthlySpend]} />
           ) : (
             <CurrencyAmounts amounts={metrics.monthlySpendByCurrency} />
           )}
-          detail={exchangeRates ? "Converted with latest rates" : "Grouped by currency"}
+          detail={
+            exchangeRates
+              ? t("dashboard.convertedRates")
+              : t("dashboard.groupedByCurrency")
+          }
           icon={WalletCards}
           featured
         />
         <DashboardStatCard
-          title="Yearly Spend"
+          title={t("dashboard.yearly")}
           value={metrics.convertedYearlySpend.amount > 0 ? (
             <CurrencyAmounts amounts={[metrics.convertedYearlySpend]} />
           ) : (
             <CurrencyAmounts amounts={metrics.yearlySpendByCurrency} />
           )}
-          detail="Annualized cumulative estimate"
+          detail={t("dashboard.yearlyDetail")}
           icon={TrendingUp}
         />
         <DashboardStatCard
-          title="Active Subscriptions"
+          title={t("dashboard.active")}
           value={metrics.activeCount}
-          detail="Paused and cancelled excluded"
+          detail={t("dashboard.activeDetail")}
           icon={CreditCard}
         />
         <DashboardStatCard
-          title="Due Soon"
+          title={t("dashboard.dueSoonTitle")}
           value={`${metrics.dueSoonCount} / ${metrics.expiringSoonCount}`}
-          detail="Renewing / expiring soon"
+          detail={t("dashboard.dueSoonDetail")}
           icon={CalendarClock}
         />
       </div>

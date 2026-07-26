@@ -4,6 +4,8 @@ import { demoProfile, demoSubscriptions } from "@/lib/demo-data";
 import { hasSupabaseConfig } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
 import type { Profile, Subscription } from "@/types/database";
+import { createAdminClient } from "@/lib/supabase/admin";
+import { sanitizeAiSettings, type AiSettingsView } from "@/lib/ai-settings-schema";
 
 export const getCurrentUser = cache(async () => {
   if (!hasSupabaseConfig()) {
@@ -51,6 +53,7 @@ export const getProfile = cache(async (): Promise<Profile> => {
       default_currency: "CNY",
       email_reminder_enabled: true,
       reminder_time: "09:00"
+      ,locale: "en" as const
     };
 
     const { data: created } = await supabase
@@ -63,6 +66,20 @@ export const getProfile = cache(async (): Promise<Profile> => {
   }
 
   return data;
+});
+
+export const getAiSettings = cache(async (): Promise<AiSettingsView> => {
+  const user = await getCurrentUser();
+  if (!user || !hasSupabaseConfig()) {
+    return sanitizeAiSettings(null);
+  }
+  const admin = createAdminClient();
+  const { data } = await admin
+    .from("ai_provider_settings")
+    .select("base_url,token_suffix,parse_model,transcription_model")
+    .eq("user_id", user.id)
+    .maybeSingle();
+  return sanitizeAiSettings(data);
 });
 
 export const getSubscriptions = cache(async (): Promise<Subscription[]> => {

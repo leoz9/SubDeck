@@ -7,9 +7,50 @@ create table if not exists public.profiles (
   reminder_email text,
   email_reminder_enabled boolean not null default true,
   reminder_time text not null default '09:00',
+  locale text not null default 'en' check (locale in ('en', 'zh-CN')),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
+
+alter table public.profiles
+add column if not exists locale text not null default 'en';
+
+-- Existing databases only get the column above, so attach the same check the
+-- create-table path declares.
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint where conname = 'profiles_locale_check'
+  ) then
+    alter table public.profiles
+    add constraint profiles_locale_check check (locale in ('en', 'zh-CN'));
+  end if;
+end
+$$;
+
+create table if not exists public.ai_provider_settings (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  base_url text not null,
+  token_ciphertext text not null,
+  token_iv text not null,
+  token_auth_tag text not null,
+  token_suffix text not null,
+  parse_model text not null,
+  transcription_model text not null,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.ai_subscription_drafts (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  draft jsonb not null,
+  created_at timestamptz not null default now(),
+  expires_at timestamptz not null default (now() + interval '15 minutes')
+);
+
+create index if not exists ai_subscription_drafts_expiry_idx
+on public.ai_subscription_drafts (user_id, expires_at);
 
 create table if not exists public.subscriptions (
   id uuid primary key default gen_random_uuid(),
@@ -144,6 +185,8 @@ for each row execute function public.handle_new_user();
 alter table public.profiles enable row level security;
 alter table public.subscriptions enable row level security;
 alter table public.reminder_logs enable row level security;
+alter table public.ai_provider_settings enable row level security;
+alter table public.ai_subscription_drafts enable row level security;
 
 drop policy if exists "Users can view own profile" on public.profiles;
 create policy "Users can view own profile"
@@ -185,4 +228,22 @@ using (auth.uid() = user_id);
 drop policy if exists "Users can view own reminder logs" on public.reminder_logs;
 create policy "Users can view own reminder logs"
 on public.reminder_logs for select
+using (auth.uid() = user_id);
+
+-- No browser-facing policies are created for ai_provider_settings.
+-- It is intentionally accessible only through the service-role server client.
+
+drop policy if exists "Users can view own AI drafts" on public.ai_subscription_drafts;
+create policy "Users can view own AI drafts"
+on public.ai_subscription_drafts for select
+using (auth.uid() = user_id and expires_at > now());
+
+drop policy if exists "Users can insert own AI drafts" on public.ai_subscription_drafts;
+create policy "Users can insert own AI drafts"
+on public.ai_subscription_drafts for insert
+with check (auth.uid() = user_id);
+
+drop policy if exists "Users can delete own AI drafts" on public.ai_subscription_drafts;
+create policy "Users can delete own AI drafts"
+on public.ai_subscription_drafts for delete
 using (auth.uid() = user_id);

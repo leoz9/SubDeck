@@ -15,6 +15,7 @@ export const demoProfile: Profile = {
   reminder_email: "leo@example.com",
   email_reminder_enabled: true,
   reminder_time: "09:00",
+  locale: "en",
   created_at: "2026-07-01T00:00:00.000Z",
   updated_at: "2026-07-01T00:00:00.000Z"
 };

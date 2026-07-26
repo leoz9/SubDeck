@@ -1,27 +1,39 @@
-import { format } from "date-fns";
 import { AlertTriangle } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { SubscriptionLogo } from "@/components/subscription-logo";
 import { getDaysUntilExpiration, parseDateOnly } from "@/lib/billing";
+import { getServerT } from "@/lib/i18n.server";
+import { translateEnum, type Locale } from "@/lib/i18n";
 import type { Subscription } from "@/types/database";
 
-export function ExpiringList({
+function formatExpirationDate(locale: Locale, value: string) {
+  return new Intl.DateTimeFormat(locale, {
+    year: "numeric",
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC"
+  }).format(parseDateOnly(value));
+}
+
+export async function ExpiringList({
   subscriptions,
   today = new Date()
 }: {
   subscriptions: Subscription[];
   today?: Date;
 }) {
+  const { t, locale } = await getServerT();
+
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Expiring Soon</CardTitle>
+        <CardTitle>{t("dashboard.expiring")}</CardTitle>
       </CardHeader>
       <CardContent>
         {subscriptions.length === 0 ? (
           <div className="rounded-md border border-dashed p-6 text-center text-sm text-muted-foreground">
-            No subscriptions expire in the next 30 days.
+            {t("list.noExpiring")}
           </div>
         ) : (
           <div className="space-y-3">
@@ -43,17 +55,17 @@ export function ExpiringList({
                       <p className="truncate font-medium">{subscription.name}</p>
                       <p className="truncate text-sm text-muted-foreground">
                         {subscription.expires_at
-                          ? format(parseDateOnly(subscription.expires_at), "MMM d, yyyy")
-                          : "No expiration date"}
+                          ? formatExpirationDate(locale, subscription.expires_at)
+                          : t("list.noExpiration")}
                         {subscription.subscription_channel
-                          ? ` · ${subscription.subscription_channel}`
+                          ? ` · ${translateEnum(t, "channel", subscription.subscription_channel)}`
                           : ""}
                       </p>
                     </div>
                   </div>
                   <Badge variant={days <= 7 ? "warning" : "secondary"}>
                     <AlertTriangle className="mr-1 size-3" />
-                    {days === 0 ? "Today" : `${days} days`}
+                    {days === 0 ? t("common.today") : t("common.days", { count: days })}
                   </Badge>
                 </div>
               );

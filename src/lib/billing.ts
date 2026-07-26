@@ -256,8 +256,12 @@ export function formatBillingCycle(cycle: BillingCycle): string {
   return labels[cycle];
 }
 
-export function formatCurrencyAmount(amount: number, currency: string): string {
-  return new Intl.NumberFormat("en-US", {
+export function formatCurrencyAmount(
+  amount: number,
+  currency: string,
+  locale: string = "en"
+): string {
+  return new Intl.NumberFormat(locale, {
     style: "currency",
     currency,
     maximumFractionDigits: amount % 1 === 0 ? 0 : 2

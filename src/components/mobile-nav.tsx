@@ -4,14 +4,16 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Plus } from "lucide-react";
 import { navigation } from "@/components/app-sidebar";
+import { useI18n } from "@/components/locale-provider";
 import { cn } from "@/lib/utils";
 
 export function MobileNav() {
   const pathname = usePathname();
+  const { t } = useI18n();
   const mobileNavigation = [
     navigation[0],
     navigation[1],
-    { href: "/subscriptions/new", label: "Add", icon: Plus, primary: true },
+    { href: "/subscriptions/new", labelKey: "nav.add" as const, icon: Plus, primary: true },
     navigation[2],
     navigation[3]
   ];
@@ -34,7 +36,7 @@ export function MobileNav() {
             )}
           >
             <Icon className="size-4" />
-            <span>{item.label}</span>
+            <span>{t(item.labelKey)}</span>
           </Link>
         );
       })}

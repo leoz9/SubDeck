@@ -1,28 +1,38 @@
 import type { Metadata } from "next";
 import { Toaster } from "sonner";
 import { ThemeProvider } from "@/components/theme-provider";
+import { LocaleProvider } from "@/components/locale-provider";
+import { translate } from "@/lib/i18n";
+import { resolveRequestLocale } from "@/lib/i18n.server";
 import "./globals.css";
 
-export const metadata: Metadata = {
-  title: {
-    default: "SubDeck",
-    template: "%s · SubDeck"
-  },
-  description:
-    "Personal subscription management: track spend, renewals, and reminders without connecting banks.",
-  applicationName: "SubDeck"
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const locale = await resolveRequestLocale();
 
-export default function RootLayout({
+  return {
+    title: {
+      default: "SubDeck",
+      template: "%s · SubDeck"
+    },
+    description: translate(locale, "app.description"),
+    applicationName: "SubDeck"
+  };
+}
+
+export default async function RootLayout({
   children
 }: Readonly<{ children: React.ReactNode }>) {
+  const locale = await resolveRequestLocale();
+
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html lang={locale} suppressHydrationWarning>
       <body>
-        <ThemeProvider>
-          {children}
-          <Toaster richColors closeButton />
-        </ThemeProvider>
+        <LocaleProvider locale={locale}>
+          <ThemeProvider>
+            {children}
+            <Toaster richColors closeButton />
+          </ThemeProvider>
+        </LocaleProvider>
       </body>
     </html>
   );

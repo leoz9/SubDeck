@@ -2,6 +2,8 @@ import { redirect } from "next/navigation";
 import { AppShell } from "@/components/app-shell";
 import { createClient } from "@/lib/supabase/server";
 import { hasSupabaseConfig } from "@/lib/env";
+import { getProfile } from "@/lib/data";
+import { LocaleProvider } from "@/components/locale-provider";
 
 export default async function AppLayout({
   children
@@ -23,5 +25,11 @@ export default async function AppLayout({
     email = user.email ?? null;
   }
 
-  return <AppShell email={email}>{children}</AppShell>;
+  const profile = await getProfile();
+
+  return (
+    <LocaleProvider locale={profile.locale}>
+      <AppShell email={email}>{children}</AppShell>
+    </LocaleProvider>
+  );
 }

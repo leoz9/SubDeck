@@ -1,18 +1,20 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import { useI18n } from "@/components/locale-provider";
+import type { TranslationKey } from "@/lib/i18n";
 
-function getTimeOfDayGreeting(hour: number) {
+function getTimeOfDayGreetingKey(hour: number): TranslationKey {
   if (hour < 5) {
-    return "Good night";
+    return "greeting.night";
   }
   if (hour < 12) {
-    return "Good morning";
+    return "greeting.morning";
   }
   if (hour < 18) {
-    return "Good afternoon";
+    return "greeting.afternoon";
   }
-  return "Good evening";
+  return "greeting.evening";
 }
 
 const subscribe = () => () => {};
@@ -23,15 +25,12 @@ const subscribe = () => () => {};
  * never reflects the server's timezone.
  */
 export function Greeting({ name }: { name: string }) {
-  const greeting = useSyncExternalStore(
+  const { t } = useI18n();
+  const greetingKey = useSyncExternalStore<TranslationKey>(
     subscribe,
-    () => getTimeOfDayGreeting(new Date().getHours()),
-    () => "Hello"
+    () => getTimeOfDayGreetingKey(new Date().getHours()),
+    () => "greeting.hello"
   );
 
-  return (
-    <>
-      {greeting}, {name}
-    </>
-  );
+  return <>{t("greeting.withName", { greeting: t(greetingKey), name })}</>;
 }

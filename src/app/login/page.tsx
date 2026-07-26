@@ -9,16 +9,19 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { hasSupabaseConfig } from "@/lib/env";
+import { getServerT } from "@/lib/i18n.server";
 
-export const metadata = {
-  title: "Sign In"
-};
+export async function generateMetadata() {
+  const { t } = await getServerT();
+  return { title: t("auth.signIn") };
+}
 
 export default async function LoginPage({
   searchParams
 }: {
   searchParams?: Promise<{ next?: string; error?: string; success?: string }>;
 }) {
+  const { t } = await getServerT();
   const params = await searchParams;
   const next = params?.next ?? "/dashboard";
   const configured = hasSupabaseConfig();
@@ -35,45 +38,45 @@ export default async function LoginPage({
           </div>
           <div>
             <h1 className="text-xl font-semibold">SubDeck</h1>
-            <p className="text-sm text-muted-foreground">Track subscriptions without connecting banks.</p>
+            <p className="text-sm text-muted-foreground">{t("auth.tagline")}</p>
           </div>
         </div>
 
         {!configured ? (
           <Card className="mb-4 border-amber-200 bg-amber-50 text-amber-900 shadow-none dark:border-amber-900 dark:bg-amber-950 dark:text-amber-100">
             <CardContent className="p-4 text-sm">
-              Supabase env vars are not configured. App pages will open in local preview mode.
+              {t("auth.previewNotice")}
             </CardContent>
           </Card>
         ) : null}
 
         <Tabs defaultValue="signin">
           <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="signin">Sign In</TabsTrigger>
-            <TabsTrigger value="signup">Sign Up</TabsTrigger>
+            <TabsTrigger value="signin">{t("auth.signIn")}</TabsTrigger>
+            <TabsTrigger value="signup">{t("auth.signUp")}</TabsTrigger>
           </TabsList>
           <TabsContent value="signin">
             <Card>
               <CardHeader>
-                <CardTitle>Welcome back</CardTitle>
-                <CardDescription>Use your email and password to continue.</CardDescription>
+                <CardTitle>{t("auth.welcomeBack")}</CardTitle>
+                <CardDescription>{t("auth.signInDescription")}</CardDescription>
               </CardHeader>
               <CardContent>
                 <form action={signIn} className="space-y-4">
                   <input type="hidden" name="next" value={next} />
                   <div className="space-y-2">
-                    <Label htmlFor="signin-email">Email</Label>
+                    <Label htmlFor="signin-email">{t("auth.email")}</Label>
                     <Input
                       id="signin-email"
                       name="email"
                       type="email"
                       autoComplete="email"
                       required
-                      placeholder="you@example.com"
+                      placeholder={t("auth.emailPlaceholder")}
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="signin-password">Password</Label>
+                    <Label htmlFor="signin-password">{t("auth.password")}</Label>
                     <Input
                       id="signin-password"
                       name="password"
@@ -83,7 +86,7 @@ export default async function LoginPage({
                       minLength={6}
                     />
                   </div>
-                  <SubmitButton className="w-full">Sign In</SubmitButton>
+                  <SubmitButton className="w-full">{t("auth.signIn")}</SubmitButton>
                 </form>
               </CardContent>
             </Card>
@@ -91,24 +94,24 @@ export default async function LoginPage({
           <TabsContent value="signup">
             <Card>
               <CardHeader>
-                <CardTitle>Create account</CardTitle>
-                <CardDescription>Supabase creates your profile on first sign up.</CardDescription>
+                <CardTitle>{t("auth.signUp")}</CardTitle>
+                <CardDescription>{t("auth.signUpDescription")}</CardDescription>
               </CardHeader>
               <CardContent>
                 <form action={signUp} className="space-y-4">
                   <div className="space-y-2">
-                    <Label htmlFor="signup-email">Email</Label>
+                    <Label htmlFor="signup-email">{t("auth.email")}</Label>
                     <Input
                       id="signup-email"
                       name="email"
                       type="email"
                       autoComplete="email"
                       required
-                      placeholder="you@example.com"
+                      placeholder={t("auth.emailPlaceholder")}
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="signup-password">Password</Label>
+                    <Label htmlFor="signup-password">{t("auth.password")}</Label>
                     <Input
                       id="signup-password"
                       name="password"
@@ -118,7 +121,7 @@ export default async function LoginPage({
                       minLength={6}
                     />
                   </div>
-                  <SubmitButton className="w-full">Create Account</SubmitButton>
+                  <SubmitButton className="w-full">{t("auth.signUp")}</SubmitButton>
                 </form>
               </CardContent>
             </Card>
@@ -126,7 +129,7 @@ export default async function LoginPage({
         </Tabs>
         {!configured ? (
           <Button asChild variant="link" className="mt-4 w-full">
-            <a href="/dashboard">Open local preview</a>
+            <a href="/dashboard">{t("auth.openPreview")}</a>
           </Button>
         ) : null}
       </div>
