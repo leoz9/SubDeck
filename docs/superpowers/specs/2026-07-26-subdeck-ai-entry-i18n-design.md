@@ -52,17 +52,19 @@ The API Token is encrypted on the server with AES-256-GCM before it is stored in
 
 Submitting an empty token field keeps the existing token. A separate, explicit action clears the stored AI configuration.
 
-The profile data model gains:
+The profile data model gains a `locale` column.
 
-- `ai_base_url`
-- `ai_token_ciphertext`
-- `ai_token_iv`
-- `ai_token_auth_tag`
-- `ai_parse_model`
-- `ai_transcription_model`
-- `locale`
+AI credentials live in a dedicated `ai_provider_settings` table keyed by `user_id`, not in columns on `profiles`:
 
-The encrypted fields remain inaccessible through ordinary browser-side profile reads. Server actions or protected server routes perform all credential access.
+- `base_url`
+- `token_ciphertext`
+- `token_iv`
+- `token_auth_tag`
+- `token_suffix`
+- `parse_model`
+- `transcription_model`
+
+**Amended during implementation (2026-07-26).** The original design placed these on `profiles`. A separate table is used instead because `profiles` must stay readable by the browser through ordinary RLS select policies, and any such policy would also expose the ciphertext columns. `ai_provider_settings` has row-level security enabled with **no policies at all**, so it is deny-all to browser clients and reachable only through the service-role server client. Server actions or protected server routes perform all credential access.
 
 ### Server endpoints
 
@@ -162,7 +164,9 @@ The form is prefilled from the validated draft and displays a localized banner e
 
 Saving continues through the existing subscription creation action and final schema. The user must explicitly press the localized Add Subscription button.
 
-Drafts expire after 15 minutes and are deleted after successful subscription creation. Expired rows are rejected on read and removed by periodic cleanup. Local preview mode keeps the draft in session storage with the same 15-minute lifetime because it has no authenticated server persistence.
+Drafts expire after 15 minutes and are deleted after successful subscription creation. Expired rows are rejected on read and removed by periodic cleanup.
+
+**Amended during implementation (2026-07-26).** The original design gave local preview mode a session-storage draft with the same lifetime. That is not reachable: AI credentials are stored per authenticated user, so preview mode — which has no Supabase session — has no credential source and cannot parse anything in the first place. Supplying one through environment variables would contradict the per-user credential boundary above. Preview mode therefore has no AI features at all; the smart-entry dialog reports that AI is not configured and links to Settings. Manual entry is unaffected.
 
 ## Internationalization
 
@@ -175,7 +179,9 @@ Supported locales:
 
 On first visit, the application selects `zh-CN` when the browser prefers Chinese and otherwise uses `en`. The top navigation provides an immediate `中 / EN` switch.
 
-Authenticated users persist the selection in `profiles.locale`. A locale cookie supplies the server-rendering preference and supports local preview mode. When both exist, the authenticated profile preference is authoritative and refreshes the cookie.
+Authenticated users persist the selection in `profiles.locale`. A locale cookie supplies the server-rendering preference and supports local preview mode. When both exist, the authenticated profile preference is authoritative.
+
+**Amended during implementation (2026-07-26).** The original design also had the profile preference refresh the cookie. Next.js forbids writing cookies during server rendering, so the cookie is written only by the `setLocale` server action. Authority is instead enforced by resolving the locale in one place: `getLocale()` reads profile, then cookie, then `Accept-Language`, and the root layout uses it for both `<html lang>` and the client provider, so a stale cookie can never contradict the rendered content. `getLocale()` is request-cached, so the auth and profile lookup happens once per request no matter how many components ask for a translation.
 
 The application does not add locale prefixes to URLs.
 

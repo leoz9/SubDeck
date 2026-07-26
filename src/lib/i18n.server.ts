@@ -1,3 +1,4 @@
+import { cache } from "react";
 import { cookies, headers } from "next/headers";
 import { hasSupabaseConfig } from "@/lib/env";
 import { createClient } from "@/lib/supabase/server";
@@ -38,24 +39,14 @@ function preferredLocaleFromHeader(acceptLanguage: string | null): string | null
 }
 
 /**
- * Cookie-then-browser locale, without touching the database. Used by the root
- * layout, which renders for unauthenticated visitors too.
- */
-export async function resolveRequestLocale(): Promise<Locale> {
-  const [cookieStore, headerList] = await Promise.all([cookies(), headers()]);
-
-  return resolveLocale(
-    null,
-    cookieStore.get(LOCALE_COOKIE)?.value ?? null,
-    preferredLocaleFromHeader(headerList.get("accept-language"))
-  );
-}
-
-/**
  * Resolves the active locale for server components: the authenticated profile
  * wins, then the cookie, then the browser preference, then English.
+ *
+ * Wrapped in `cache()` because components resolve their own copy — a page with
+ * many subscription cards would otherwise repeat the auth and profile lookup
+ * once per card. One request resolves the locale exactly once.
  */
-export async function getLocale(): Promise<Locale> {
+export const getLocale = cache(async function getLocale(): Promise<Locale> {
   const [cookieStore, headerList] = await Promise.all([cookies(), headers()]);
   const cookieLocale = cookieStore.get(LOCALE_COOKIE)?.value ?? null;
   const browserLocale = preferredLocaleFromHeader(headerList.get("accept-language"));
@@ -80,7 +71,7 @@ export async function getLocale(): Promise<Locale> {
     .maybeSingle();
 
   return resolveLocale(data?.locale ?? null, cookieLocale, browserLocale);
-}
+});
 
 export type ServerTranslator = (
   key: TranslationKey,

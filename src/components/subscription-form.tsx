@@ -1,6 +1,5 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { toast } from "sonner";
 import {
@@ -15,7 +14,6 @@ import {
 import { AiDraftBanner } from "@/components/ai-draft-banner";
 import { FormField } from "@/components/form-field";
 import { useI18n } from "@/components/locale-provider";
-import { clearPreviewDraft, readPreviewDraft } from "@/components/smart-entry-provider";
 import { SubmitButton } from "@/components/submit-button";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -77,23 +75,12 @@ export function SubscriptionForm({
   mode: "create" | "edit";
   /** Validated AI draft loaded server-side for the signed-in owner. */
   draft?: AiSubscriptionDraft | null;
-  /** Opaque draft identifier, also used to recover preview-mode drafts. */
+  /** Opaque draft identifier, forwarded so the create action can consume it. */
   draftId?: string;
 }) {
   const { t } = useI18n();
-  const [previewDraft, setPreviewDraft] = useState<AiSubscriptionDraft | null>(null);
 
-  // Local preview mode keeps the draft in session storage, so it can only be
-  // read after mount. The form remounts once it arrives to apply the defaults.
-  useEffect(() => {
-    if (!draftId || draft) {
-      setPreviewDraft(null);
-      return;
-    }
-    setPreviewDraft(readPreviewDraft(draftId));
-  }, [draft, draftId]);
-
-  const activeDraft = draft ?? previewDraft;
+  const activeDraft = draft ?? null;
   const missingFields: string[] = activeDraft ? missingRequiredDraftFields(activeDraft) : [];
   const isMissing = (field: string) => missingFields.includes(field);
   const requiredHint = (field: string) =>
@@ -131,12 +118,6 @@ export function SubscriptionForm({
       event.preventDefault();
       toast.error(t("validation.invalidReminderDays"));
       reminderDays.focus();
-      return;
-    }
-
-    // The server action deletes stored drafts; preview drafts are local only.
-    if (draftId && previewDraft) {
-      clearPreviewDraft(draftId);
     }
   }
 

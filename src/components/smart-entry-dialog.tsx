@@ -5,10 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Loader2, Mic, Settings2, Sparkles, Square, TriangleAlert } from "lucide-react";
 import { useI18n } from "@/components/locale-provider";
-import {
-  storePreviewDraft,
-  useSmartEntry
-} from "@/components/smart-entry-provider";
+import { useSmartEntry } from "@/components/smart-entry-provider";
 import { useAudioRecorder } from "@/components/use-audio-recorder";
 import { Button } from "@/components/ui/button";
 import {
@@ -19,7 +16,6 @@ import {
   DialogTitle
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
-import { aiSubscriptionDraftSchema } from "@/lib/ai-draft";
 import { MAX_RECORDING_MS } from "@/lib/audio";
 import type { TranslationKey } from "@/lib/i18n";
 import {
@@ -90,13 +86,6 @@ async function readJsonBody(response: Response): Promise<Record<string, unknown>
   } catch {
     return {};
   }
-}
-
-function newDraftId() {
-  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
-    return crypto.randomUUID();
-  }
-  return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
 
 function resolveTimeZone() {
@@ -200,19 +189,7 @@ export function SmartEntryDialog() {
         return;
       }
 
-      // Preview mode has no server-side draft row, so the route returns the
-      // draft itself and the client keeps it in session storage instead.
-      let draftId = typeof payload.draftId === "string" ? payload.draftId : null;
-      if (!draftId && payload.draft !== undefined) {
-        const parsed = aiSubscriptionDraftSchema.safeParse(payload.draft);
-        if (parsed.success) {
-          const previewId = newDraftId();
-          if (storePreviewDraft(previewId, parsed.data)) {
-            draftId = previewId;
-          }
-        }
-      }
-
+      const draftId = typeof payload.draftId === "string" ? payload.draftId : null;
       if (!draftId) {
         dispatch({ type: "failed", error: "invalid_response" });
         return;

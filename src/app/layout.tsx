@@ -3,11 +3,11 @@ import { Toaster } from "sonner";
 import { ThemeProvider } from "@/components/theme-provider";
 import { LocaleProvider } from "@/components/locale-provider";
 import { translate } from "@/lib/i18n";
-import { resolveRequestLocale } from "@/lib/i18n.server";
+import { getLocale } from "@/lib/i18n.server";
 import "./globals.css";
 
 export async function generateMetadata(): Promise<Metadata> {
-  const locale = await resolveRequestLocale();
+  const locale = await getLocale();
 
   return {
     title: {
@@ -22,7 +22,7 @@ export async function generateMetadata(): Promise<Metadata> {
 export default async function RootLayout({
   children
 }: Readonly<{ children: React.ReactNode }>) {
-  const locale = await resolveRequestLocale();
+  const locale = await getLocale();
 
   return (
     <html lang={locale} suppressHydrationWarning>
